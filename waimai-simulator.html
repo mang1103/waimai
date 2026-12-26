@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>叫外卖模拟器</title>
+<meta name="claude:search" content="手机上玩的叫外卖模拟小游戏。选店点菜、看骑手配送、打分，同时管理钱包、饱腹和心情，撑过七天。">
+<style>
+:root{--bg:#fff6d6;--card:#fff;--ink:#1f2a24;--mute:#6d746c;--hi:#ffc400;--go:#d9361e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17201b;--card:#222e27;--ink:#f3efdc;--mute:#a3ada4;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17201b;--card:#222e27;--ink:#f3efdc;--mute:#a3ada4;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang SC","Noto Sans SC",sans-serif}
+main{max-width:460px;margin:auto;padding:14px 14px 90px}
+h1{font-size:28px;margin:4px 0}h2{font-size:19px;margin:16px 0 8px}
+.stats{display:flex;justify-content:space-between;background:var(--hi);color:#1f2a24;border-radius:12px;padding:8px 12px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:12px;margin:8px 0}
+small{color:var(--mute);display:block}
+button{font:inherit;font-weight:700;border:0;border-radius:99px;background:var(--hi);color:#1f2a24;padding:8px 16px;white-space:nowrap}
+button:disabled{opacity:.4}
+.big{width:100%;padding:13px;margin-top:10px;background:var(--go);color:#fff}
+.ticket{background:var(--card);border:2px dashed var(--mute);border-radius:4px;padding:14px;margin:12px 0}
+.road{position:relative;height:44px;border-bottom:4px dashed var(--mute);margin:20px 0}
+#rider{position:absolute;left:0;bottom:2px;font-size:32px;transition:left .5s linear}
+#rider span{display:inline-block;transform:scaleX(-1)}
+</style></head><body><main id="app"></main>
+<script>
+const SHOPS=[
+{n:"老王盖饭",e:"🍛",t:8,fee:3,risk:.1,m:[["番茄鸡蛋盖饭",14,30,4],["宫保鸡丁饭",18,36,7],["加个煎蛋",3,8,2]]},
+{n:"川味麻辣烫",e:"🌶️",t:11,fee:4,risk:.2,m:[["招牌麻辣烫",22,34,14],["加一份肥牛",9,14,6],["冰粉",6,5,8]]},
+{n:"金黄炸鸡",e:"🍗",t:9,fee:5,risk:.15,m:[["香辣鸡腿堡套餐",28,35,15],["炸鸡全家桶",49,65,24],["可乐",5,2,6]]},
+{n:"深夜奶茶铺",e:"🧋",t:6,fee:2,risk:.05,m:[["珍珠奶茶",13,10,16],["杨枝甘露",17,12,20]]},
+{n:"神秘小馆（超便宜）",e:"❓",t:14,fee:0,risk:.45,m:[["神秘套餐",9,32,3]]}];
+const EVENTS=[["骑手在等电梯",3,-3],["突然下雨了",4,-4],["商家出餐慢",4,-5],["骑手送错了楼",5,-6]];
+let s,shop,cart,timer;
+const $=h=>{document.getElementById("app").innerHTML=h;scrollTo(0,0)};
+const clamp=v=>Math.max(0,Math.min(100,v));
+const meal=()=>`第${Math.floor(s.i/2)+1}天 ${s.i%2?"晚饭":"午饭"}`;
+const bar=()=>`<div class="stats"><span>💰¥${s.money}</span><span>🍚饱腹 ${s.full}</span><span>😊心情 ${s.mood}</span></div>`;
+function start(){clearInterval(timer);$(`<h1>🛵 叫外卖模拟器</h1><div class="ticket">你是个月底的打工人。撑过 <b>7 天、14 顿饭</b>，别饿晕，也别心态崩了。<small>每天晚饭后到账 ¥45。饱腹或心情归零就结束。</small></div><button class="big" onclick="newGame()">开始干饭</button>`)}
+function newGame(){s={i:0,money:90,full:60,mood:60};home()}
+function home(){cart={};$(bar()+`<h2>${meal()}，吃点啥？</h2>`+SHOPS.map((p,i)=>`<div class="row"><div>${p.e} <b>${p.n}</b><small>配送费¥${p.fee}，约${p.t}秒</small></div><button onclick="openShop(${i})">进店</button></div>`).join("")+`<div class="row"><div>🍜 <b>自己泡面</b><small>¥4，饱腹+20，心情-10</small></div><button onclick="noodle()" ${s.money<4?"disabled":""}>吃</button></div><button class="big" onclick="skip()">这顿不吃了</button>`)}
+function openShop(i){shop=SHOPS[i];cart={};menu()}
+function add(i,d){cart[i]=Math.max(0,(cart[i]||0)+d);menu(true)}
+function total(){let p=0,f=0,m=0;shop.m.forEach((x,i)=>{const c=cart[i]||0;p+=x[1]*c;f+=x[2]*c;m+=x[3]*c});const off=p>=30?6:0;return{p,f,m,off,pay:p?p+shop.fee-off:0}}
+function menu(keep){const t=total(),y=scrollY;$(bar()+`<h2>${shop.e} ${shop.n}</h2><small>满30减6</small>`+shop.m.map((x,i)=>`<div class="row"><div><b>${x[0]}</b><small>¥${x[1]}，饱腹+${x[2]}，心情+${x[3]}</small></div><div style="white-space:nowrap">${cart[i]?`<button onclick="add(${i},-1)">－</button> ${cart[i]} `:""}<button onclick="add(${i},1)">＋</button></div></div>`).join("")+`<button class="big" onclick="order()" ${!t.pay||t.pay>s.money?"disabled":""}>${!t.pay?"还没选菜":t.pay>s.money?"钱不够 ¥"+t.pay:"提交订单 ¥"+t.pay+(t.off?"（已减6）":"")}</button><button class="big" onclick="home()" style="background:var(--card);color:var(--ink)">换一家</button>`);if(keep)scrollTo(0,y)}
+function order(){const t=total();s.money-=t.pay;let done=0,need=shop.t*2,pen=0,urged=false,ev=Math.random()<shop.risk+.2?EVENTS[Math.random()*4|0]:null;
+$(bar()+`<h2>订单配送中</h2><div class="road"><div id="rider"><span>🛵</span></div></div><div class="ticket" id="msg">商家已接单</div><button class="big" id="urge">催一下单</button>`);
+const msg=document.getElementById("msg"),u=document.getElementById("urge");
+u.onclick=()=>{urged=true;u.disabled=true;if(Math.random()<.6){done+=4;msg.textContent="骑手：好的好的，马上到！"}else{pen+=5;msg.textContent="骑手：催啥催，在路上了。心情-5"}};
+timer=setInterval(()=>{done++;if(ev&&done>=need/2){need+=ev[1]*2;pen-=ev[2];msg.textContent=ev[0]+"，心情"+ev[2];ev=null}
+document.getElementById("rider").style.left=Math.min(88,done/need*88)+"%";
+if(done>=need){clearInterval(timer);arrive(t,pen,urged)}},500)}
+function arrive(t,pen){const bad=Math.random()<shop.risk;const f=bad?Math.round(t.f/2):t.f,m=bad?-10:t.m;
+s.full=clamp(s.full+f);s.mood=clamp(s.mood+m-pen);
+const note=bad?["汤全洒了……","吃出一根头发！","分量少得可怜。"][Math.random()*3|0]:["热乎的，好吃！","香迷糊了。","这顿值了。"][Math.random()*3|0];
+$(bar()+`<h2>外卖到了</h2><div class="ticket"><b>${note}</b><small>${shop.n}，实付¥${t.pay}，饱腹+${f}，心情${m-pen>=0?"+":""}${m-pen}</small></div><h2>给个评价</h2><div class="row"><button onclick="rate(1,${bad})">⭐⭐⭐⭐⭐ 好评</button><button onclick="rate(0,${bad})">差评</button></div>`)}
+function rate(good,bad){let text;if(good){if(bad){s.mood=clamp(s.mood-4);text="违心好评，越想越气。心情-4"}else{s.money+=1;text="好评返现 ¥1"}}else{if(bad){s.money+=8;text="商家道歉并赔了 ¥8"}else{s.mood=clamp(s.mood-6);text="老板打电话来哭诉，你很内疚。心情-6"}}next(text)}
+function noodle(){s.money-=4;s.full=clamp(s.full+20);s.mood=clamp(s.mood-10);next("泡面虽香，天天吃顶不住。")}
+function skip(){s.full=clamp(s.full-5);s.mood=clamp(s.mood-8);next("你喝了杯白开水。")}
+function next(text){s.full=clamp(s.full-30);s.mood=clamp(s.mood-6);if(s.i%2)s.money+=45;s.i++;
+const dead=!s.full||!s.mood,win=!dead&&s.i>=14;
+$(bar()+`<div class="ticket">${text}<small>过了半天，饱腹-30，心情-6${(s.i-1)%2?"，工资+45":""}</small></div>`+(dead?`<h2>${s.full?"心态崩了":"饿晕了"}，坚持了 ${s.i} 顿</h2>`:win?`<h2>🎉 通关！评分 ${s.money+s.full+s.mood}</h2>`:"")+`<button class="big" onclick="${dead||win?"start()":"home()"}">${dead||win?"再来一局":"下一顿"}</button>`)}
+start();
+</script></body></html>
